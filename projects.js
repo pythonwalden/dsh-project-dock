@@ -79,7 +79,7 @@ export async function inspect(d){
   return {...cfg,dir:d,repo,branch,issue,init:!root,defaultName:path.basename(d).replace(/[^\w.-]+/g,'-')}
 }
 export const privatePath=f=>/(^|\/)(\.env($|\.(?!example$|sample$|template$))|\.npmrc$|\.pypirc$|\.ssh\/|\.edgeone\/|\.aws\/|node_modules\/|\.git\/|id_(rsa|ed25519)|credentials?\.|.*\.(?:pem|pfx|key|sqlite3?|db|log|kdbx)$)/i.test(f)
-export async function plan(d,newName,includeNew=false){
+export async function plan(d,newName){
   const info=await inspect(d)
   check(!info.issue,info.issue)
   check(info.branch,'请先切换到本地分支')
@@ -93,14 +93,16 @@ export async function plan(d,newName,includeNew=false){
   check(!(await git(d,'ls-files','-u')),'存在合并冲突')
   check(!head||!(await git(d,'diff','--cached','--name-only')),'有已暂存的更改，请先提交或取消暂存，以免混入本次上传')
   const blocked=fresh.filter(privatePath)
-  const files=[...new Set([...changed,...(!head?tracked:[]),...(includeNew||!head?fresh.filter(f=>!privatePath(f)):[])])].sort()
+  const files=[...new Set([...changed,...(!head?tracked:[]),...fresh.filter(f=>!privatePath(f))])].sort()
   const unsafe=files.filter(privatePath)
   check(!unsafe.length,'包含敏感文件，请先处理 '+unsafe.slice(0,3).join('、'))
   const h=createHash('sha256')
+  const untracked=new Set(fresh),changes=[]
   for(const f of files){
     const file=path.join(d,f)
     h.update(f+'\0')
-    if(!existsSync(file)){check(!lstatSync(file,{throwIfNoEntry:false}),"请检查失效链接 "+f);h.update("deleted\0");continue}
+    if(!existsSync(file)){check(!lstatSync(file,{throwIfNoEntry:false}),"请检查失效链接 "+f);changes.push("删除  "+f);h.update("deleted\0");continue}
+    changes.push((!head||untracked.has(f)?"新增  ":"修改  ")+f)
     h.update("present\0")
     const st=lstatSync(file)
     check(st.isFile() && st.size<100*1024*1024,'请单独检查大文件、链接或子仓库 '+f)
@@ -126,10 +128,9 @@ export async function plan(d,newName,includeNew=false){
       check(!paths.length,'待推送历史中包含敏感路径 '+paths.slice(0,2).join('、'))
     }
   }
-  if(!files.length&&!ahead&&fresh.length>blocked.length&&!includeNew)throw Error('发现 '+(fresh.length-blocked.length)+' 个新文件，请勾选「包含未跟踪的新文件」后再预览')
   check(files.length||ahead,blocked.length?'仅发现 '+blocked.length+' 个敏感路径，已排除':'已经是最新版本，没有需要上传的改动')
   const repo=info.repo||newName
-  return {files,blocked:blocked.length,skipped:includeNew||!head?0:fresh.length-blocked.length,repo,branch:info.branch,create,ahead,
+  return {files,changes,blocked:blocked.length,repo,branch:info.branch,create,ahead,
     stamp:hash(JSON.stringify([d,head,remoteHead,repo,info.branch,h.digest('hex')]))}
 }
 async function createRepo(d,repo){
@@ -149,7 +150,7 @@ async function createRepo(d,repo){
   await git(d,'remote','add','origin','https://github.com/'+repo+'.git')
 }
 export async function publish(d,opts,stamp){
-  const p=await plan(d,opts.newName,opts.includeNew)
+  const p=await plan(d,opts.newName)
   check(p.stamp===stamp,'文件或远端已变化，请重新预览')
   if(p.create)await createRepo(d,p.repo)
   if(p.files.length){

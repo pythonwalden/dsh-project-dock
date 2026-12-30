@@ -34,7 +34,7 @@ async function previewGit(sid,o,source){
     }
     const m=mapping(c.dir)
     check(!m.repo||m.repo.toLowerCase()===info.repo.toLowerCase(),'项目清单与 origin 不一致，请先核对仓库')
-    const p=await record(c,source,()=>plan(c.dir,o.newName,!!o.includeNew))
+    const p=await record(c,source,()=>plan(c.dir,o.newName))
     check(contexts.get(sid)===c&&(!info.repo||p.repo===info.repo&&p.branch===info.branch),'项目已切换，请重新检查')
     const summary=ticket(sid,c.dir,{...p,source},()=>record(c,source,()=>publish(c.dir,o,p.stamp)))
     if(source==='DeepSeek')pending.get(sid).summary=summary
@@ -42,7 +42,7 @@ async function previewGit(sid,o,source){
   }finally{c.planning=false}
 }
 export const githubTool={
-  name:'project_github',description:'使用项目助手核对当前项目和 GitHub 目标。info 查看目录、仓库、网址和最近结果。用户明确要求上传时先 info，再用 preview 传入核对后的 repo（owner/name）、branch、message。只预览已跟踪的改动及本地提交，必须由用户在插件确认推送，不可自行确认。',
+  name:'project_github',description:'使用项目助手核对当前项目和 GitHub 目标。info 查看目录、仓库、网址和最近结果。用户明确要求上传时先 info，再用 preview 传入核对后的 repo（owner/name）、branch、message。自动预览新增、修改、删除的文件及本地提交，必须由用户在插件确认推送，不可自行确认。',
   parameters:{type:'object',properties:{action:{type:'string',enum:['info','preview']},repo:{type:'string'},branch:{type:'string'},message:{type:'string'}},required:['action'],additionalProperties:false},
   output:{schema:{type:'object',properties:{text:{type:'string'}},required:['text']},render:(_,v)=>[{type:'text',text:v.text}]},
   async execute(a,exec){

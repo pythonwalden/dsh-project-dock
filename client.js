@@ -289,8 +289,7 @@ window.__ModuleLoader__.load({id:'dsh-project-dock',factory:require=>{
     const github=()=>h('section',null,head(info.repo||info.expectedRepo||'首次上传 · 私有仓库'),hint(info.issue||('分支 '+(info.branch||'未选择')+' · 不强制覆盖远端')),
       !info.repo&&input('GitHub 用户名 / 仓库名','newName','owner/repository'),
       input('提交说明','message','更新项目'),
-      !info.init&&h('label',null,h('input',{type:'checkbox',checked:!!o.includeNew,disabled:!!busy,onChange:e=>update({includeNew:e.target.checked})}),' 包含未跟踪的新文件'),
-      hint(info.init?'将初始化 Git，首次提交包含未忽略的文件。':'会提交已跟踪的修改和删除，并推送当前分支的本地提交。'),
+      hint(info.init?'将初始化 Git，首次提交包含未忽略的文件。':'自动列出新增、修改和删除的文件，确认后再推送。'),
       row(button('预览上传内容',()=>act('git','正在核对文件与远端'),true,!!info.issue||!!plan)))
     const deploy=()=>{
       if(active&&session.choices.some(([k])=>k==='deploy'))return h('section',null,head('更新线上项目'),hint(session.project+' · '+session.host+' · 点击后直接发布'),row(button('更新上线',()=>{pop(true);command('deploy')},true)))
@@ -323,8 +322,8 @@ window.__ModuleLoader__.load({id:'dsh-project-dock',factory:require=>{
       tab==='上线'&&feedback(),
       plan&&h('aside',null,head(plan.source==='DeepSeek'?'DeepSeek 请求上传':'确认上传'),hint(dir),
         plan.repo?h('div',null,h('b',null,(plan.create?'新建私有仓库 ':'')+plan.repo+' / '+plan.branch),
-          hint(plan.files.length+' 个改动 · 已有 '+plan.ahead+' 个提交 · 排除 '+plan.blocked+' 个敏感路径 · 未选 '+plan.skipped+' 个新文件'),
-          h('code',null,plan.files.join('\n')),hint('请确认提交历史与文件可分享。推送可能触发仓库自动部署。')):h('b',null,plan.title),
+          hint([plan.files.length+' 个文件变更',plan.ahead&&plan.ahead+' 个本地提交',plan.blocked&&'已排除 '+plan.blocked+' 个敏感路径'].filter(Boolean).join(' · ')),
+          plan.files.length>0&&h('code',null,(plan.changes||plan.files).join('\n')),hint('请确认提交历史与文件可分享。推送可能触发仓库自动部署。')):h('b',null,plan.title),
         row(button('取消',()=>reset()),button('确认上传',()=>act('confirm','正在上传…'),true))),
       localEvents.length>0&&['上线','GitHub'].includes(tab)&&h(TerminalLog,{events:localEvents,local:true}),
       (busy||msg)&&h('aside',{className:bad?'bad':'',role:'status'},busy||msg)))
